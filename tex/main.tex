@@ -5,6 +5,9 @@
 \input{macros}
 \input{py-macros}
 
+\usepackage{biblatex} % bibliography
+\addbibresource{main.bib}
+
 \begin{document}
 
 \pagestyle{myheadings} \markboth{}{\assignmenttitle}
@@ -26,10 +29,16 @@
 \input{00-intro}
 \clearpage
 
-\input{01-estimation-warfarin-dose/00-main}
+\input{01-reward-engineering/00-main}
 \clearpage
 
-\input{02-bayesian-regret-bound-ts/00-main}
+\input{02-learning-from-preferences/00-main}
+\clearpage
+
+\input{03-dpo/00-main}
+\clearpage
+
+\input{04-rlhf-challenges/00-main}
 \clearpage
 
 \input{00-outro}
