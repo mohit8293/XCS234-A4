@@ -44,12 +44,35 @@ def count_params(module_or_param_iter, include_non_grad=False):
             total += p.numel()
     return total
 
+
+def fix_random_seeds(seed=123, set_system=True, set_torch=True):
+    """
+    Fix random seeds for reproducibility.
+    Parameters
+    ----------
+    seed : int
+        Random seed to be set.
+    set_system : bool
+        Whether to set `np.random.seed(seed)` and `random.seed(seed)`
+    set_torch : bool
+        Whether to set `torch.manual_seed(seed)`
+    """
+    # set system seed
+    if set_system:
+        random.seed(seed)
+        np.random.seed(seed)
+
+    # set torch seed
+    if set_torch:
+        torch.manual_seed(seed)
+
+
 #########
 # TESTS #
 #########
 
 class Test_2d(GradedTestCase):
-    
+
     def setUp(self):
         # Hopper spaces
         self.observation_space = gym.spaces.Box(
@@ -58,7 +81,7 @@ class Test_2d(GradedTestCase):
         self.action_space = gym.spaces.Box(
             shape=[ACTION_DIM], low=-1.0, high=1.0
         )
-    
+
     # Returns a batch of random observations and actions
     def random_inputs(self, torchify=True, sequence=False):
         observations, actions = [], []
@@ -80,10 +103,13 @@ class Test_2d(GradedTestCase):
 
     def setup_reward_model(self, hidden_dim=64):
         r_min, r_max = 0, 1
+
+        fix_random_seeds(seed=int(234))
         self.reward_model = submission.RewardModel(OBSERVATION_DIM, ACTION_DIM, hidden_dim, r_min, r_max)
+
+        fix_random_seeds(seed=int(234))
         self.ref_reward_model = self.run_with_solution_if_possible(submission, lambda sub_or_sol: sub_or_sol.RewardModel(OBSERVATION_DIM, ACTION_DIM, hidden_dim, r_min, r_max))
-        self.reward_model.load_state_dict(self.ref_reward_model.state_dict())
-    
+
     @graded(timeout=1)
     def test_0(self):
         """2d-0-basic: test reward model optimizer"""
@@ -117,7 +143,7 @@ class Test_2d(GradedTestCase):
     ### END_HIDE ###
 
 class Test_3a(GradedTestCase):
-    
+
     def setUp(self):
         # Hopper spaces
         self.observation_space = gym.spaces.Box(
@@ -126,7 +152,7 @@ class Test_3a(GradedTestCase):
         self.action_space = gym.spaces.Box(
             shape=[ACTION_DIM], low=-1.0, high=1.0
         )
-    
+
     # Returns a batch of random observations and actions
     def random_inputs(self, torchify=True, sequence=False):
         observations, actions = [], []
@@ -156,9 +182,10 @@ class Test_3a(GradedTestCase):
             'lr': 1e-3
         }
         if 'base' in models:
+            fix_random_seeds(seed=int(234))
             self.base_model = submission.ActionSequenceModel(**kwargs)
+            fix_random_seeds(seed=int(234))
             self.ref_base_model = self.run_with_solution_if_possible(submission, lambda sub_or_sol: sub_or_sol.ActionSequenceModel(**kwargs))
-            self.base_model.load_state_dict(self.ref_base_model.state_dict())
 
     @graded(timeout=1)
     def test_0(self):
@@ -189,7 +216,6 @@ class Test_3a(GradedTestCase):
 
         self.assertEqual(std.shape, (len(obs), self.base_model.segment_len, self.base_model.action_dim), 'Standard deviations shape do not match')
 
-
     @graded(timeout=5)
     def test_4(self):
         """3a-4-basic: test action sequence forward output is within the given boundaries """
@@ -199,7 +225,7 @@ class Test_3a(GradedTestCase):
 
         self.assertTrue(torch.logical_and(-1 <= mean, mean <= 1).all(),
                         'Mean values should be bounded in [-1, 1]')
-        
+
         self.assertTrue(torch.logical_and(submission.LOGSTD_MIN <= torch.log(std), torch.log(std) <= submission.LOGSTD_MAX).all(),
                         f'Log STD values should be bounded in [{submission.LOGSTD_MIN}, {submission.LOGSTD_MAX}]')
 
@@ -229,7 +255,7 @@ class Test_3a(GradedTestCase):
 
         self.assertTrue(np.logical_and(-1 <= action, action <= 1).all(),
                         'Action values should be bounded in [-1, 1]')
-    
+
     ### BEGIN_HIDE ###
     ### END_HIDE ###
 
@@ -274,11 +300,12 @@ class Test_3b(GradedTestCase):
         }
 
         if 'SFT' in models:
+            fix_random_seeds(seed=int(234))
             self.sft_model = submission.SFT(**kwargs)
+            fix_random_seeds(seed=int(234))
             self.ref_sft_model = self.run_with_solution_if_possible(
                 submission, lambda sub_or_sol: sub_or_sol
             ).SFT(**kwargs)
-            self.sft_model.load_state_dict(self.ref_sft_model.state_dict())
 
     @graded(timeout=5)
     def test_0(self):
@@ -347,19 +374,22 @@ class Test_3c(GradedTestCase):
             'lr': 1e-3
         }
         if 'SFT' in models:
+            fix_random_seeds(seed=int(234))
             self.sft_model = submission.SFT(**kwargs)
+            fix_random_seeds(seed=int(234))
             self.ref_sft_model = self.run_with_solution_if_possible(
                 submission, lambda sub_or_sol: sub_or_sol
             ).SFT(**kwargs)
-            self.sft_model.load_state_dict(self.ref_sft_model.state_dict())
+            
         if 'DPO' in models:
             kwargs['beta'] = 0.1
             kwargs['lr'] = 1e-6
+            fix_random_seeds(seed=int(234))
             self.dpo_model = submission.DPO(**kwargs)
+            fix_random_seeds(seed=int(234))
             self.ref_dpo_model = self.run_with_solution_if_possible(
                 submission, lambda sub_or_sol: sub_or_sol
             ).DPO(**kwargs)
-            self.dpo_model.load_state_dict(self.ref_dpo_model.state_dict())
 
     @graded(timeout=5)
     def test_0(self):
