@@ -57,7 +57,7 @@ if __name__ == "__main__":
             images.append(env.render())
             if done:
                 break
-        clip = ImageSequenceClip(images, fps=int(1 / env.dt))
+        clip = ImageSequenceClip(images, fps=int(1 / env.unwrapped.dt))
         clip.write_videofile(
             pathlib.Path(args.checkpoint).parent.joinpath("video.mp4").as_posix()
         )
@@ -73,16 +73,16 @@ if __name__ == "__main__":
             idx = int(args.idx)
 
         if data["label"][idx].item() == 0.5:
-            name1 = f"{idx}_equally_preferred1.mp4"
-            name2 = f"{idx}_equally_preferred2.mp4"
+            name1 = f"{int(data["label"][idx].item())}_{idx}_equally_preferred1.mp4"
+            name2 = f"{int(data["label"][idx].item())}_{idx}_equally_preferred2.mp4"
         else:
             name1 = [
-                f"{idx}_preferred.mp4",
-                f"{idx}_not_preferred.mp4",
+                f"{int(data["label"][idx].item())}_{idx}_preferred.mp4",
+                f"{int(data["label"][idx].item())}_{idx}_not_preferred.mp4",
             ][int(data["label"][idx].item())]
             name2 = [
-                f"{idx}_preferred.mp4",
-                f"{idx}_not_preferred.mp4",
+                f"{1 - int(data["label"][idx].item())}_{idx}_preferred.mp4",
+                f"{1 - int(data["label"][idx].item())}_{idx}_not_preferred.mp4",
             ][1 - int(data["label"][idx].item())]
 
         env.reset()
@@ -91,5 +91,7 @@ if __name__ == "__main__":
             for o in range(obs.shape[0]):
                 env.unwrapped.set_state(*hopper_state_from_observation(env, obs[o]))
                 images.append(env.render())
-            clip = ImageSequenceClip(images, fps=int(1 / env.dt))
+            clip = ImageSequenceClip(images, fps=int(1 / env.unwrapped.dt))
             clip.write_videofile(video_folder.joinpath(name).as_posix())
+
+    env.close()
