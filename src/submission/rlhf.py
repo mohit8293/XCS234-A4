@@ -41,6 +41,9 @@ class RewardModel(nn.Module):
         #######################################################
         #########   2-10 lines.   ############
         ### START CODE HERE ###
+        self.net = nn.Sequential(nn.Linear(obs_dim + action_dim, hidden_dim),nn.LeakyReLU(),nn.Linear(hidden_dim, 1),nn.Sigmoid())
+        self.optimizer = None
+        self.optimizer = torch.optim.AdamW(self.net.parameters())
         ### END CODE HERE ###
         #######################################################
         self.r_min = r_min
@@ -80,7 +83,10 @@ class RewardModel(nn.Module):
         #######################################################
         #########   2-3 lines.   ############
         ### START CODE HERE ###
-        ### END CODE HERE ###
+        net_input = torch.cat([obs, action], dim=-1)
+        net_output = self.net(net_input).squeeze(-1)
+        rewards = self.r_min + (self.r_max - self.r_min) * net_output
+	### END CODE HERE ###
         #######################################################
 
         if needs_reshape:
@@ -112,7 +118,11 @@ class RewardModel(nn.Module):
         #######################################################
         #########   1-4 lines.   ############
         ### START CODE HERE ###
-        ### END CODE HERE ###
+        obs_tensor = np2torch(obs).unsqueeze(0)
+        action_tensor = np2torch(action).unsqueeze(0)
+        reward = self.forward(obs_tensor, action_tensor).item()
+        return reward
+	### END CODE HERE ###
         #######################################################
 
     def update(self, batch: Tuple[torch.Tensor]):
@@ -137,9 +147,41 @@ class RewardModel(nn.Module):
         #######################################################
         #########   5-10 lines.   ############
         ### START CODE HERE ###
+        #print("obs1 shape:", obs1.shape)
+        #print("act1 shape:", act1.shape)
+        #print("obs2 shape:", obs2.shape)
+        #print("act2 shape:", act2.shape)
+        rewards1 = self.forward(obs1, act1)
+        rewards2 = self.forward(obs2, act2)
+        #print(rewards1, "reward1 is THE")
+        #print(rewards2, "reward2 is THE")
+        #print("rewards1 shape:", rewards1.shape)
+        #print("rewards2 shape:", rewards2.shape)
+        cumulative_reward1 = rewards1.sum(dim=1)
+        cumulative_reward2 = rewards2.sum(dim=1)
+        #print("cumulative_reward1 shape:", cumulative_reward1.shape)
+        #print("cumulative_reward1 values:", cumulative_reward1)
+        #print(cumulative_reward1, "THIS IS THE COMULATIVE REWARD")
+        logits = torch.stack([cumulative_reward1, cumulative_reward2], dim=1)
+        #print(logits)
+        #print(label.long())
+        #print("label shape:", label.shape)
+        #print("label values:", label.long())
+        #print("logits shape:", logits.shape)
+        #print("Sample logits:", logits[:5])
+        batch_size = logits.shape[0]
+        batch_size = label.shape[0]
+        num_classes = 2
+        # Create one-hot encoded labels
+        #label_onehot = torch.zeros(batch_size, num_classes)
+        #label_onehot[torch.arange(batch_size), label.long()] = 1
+        #label_onehot = torch.nn.functional.one_hot(label, num_classes=2).float()
+        label_onehot = torch.stack([1-label, label], dim=1)
+        #print(label_onehot)
+        loss = nn.functional.cross_entropy(logits , label_onehot , reduction='sum') 
+        #print("Loss is ", loss)
         ### END CODE HERE ###
         #######################################################
-
         self.optimizer.zero_grad()
         loss.backward()
         self.optimizer.step()

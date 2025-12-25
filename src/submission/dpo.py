@@ -55,6 +55,13 @@ class ActionSequenceModel(nn.Module):
         #######################################################
         ######### 3-9 lines. ############
         ### START CODE HERE ###
+        output_dim = 2 * segment_len * action_dim
+        self.net = nn.Sequential(
+            nn.Linear(obs_dim, hidden_dim),
+            nn.ReLU(),
+            nn.Linear(hidden_dim, output_dim)
+        )
+        self.optimizer = torch.optim.AdamW(self.net.parameters(), lr=lr)
         ### END CODE HERE ###
         #######################################################
 
@@ -96,6 +103,16 @@ class ActionSequenceModel(nn.Module):
         #######################################################
         ######### 3-9 lines. ############
         ### START CODE HERE ###
+        # Split the output into mean and log_std halves
+        mean_flat, log_std_flat = torch.split(net_out, net_out.shape[1] // 2, dim=1)
+        
+        # Reshape to (batch_size, segment_len, action_dim)
+        mean = torch.tanh(mean_flat).reshape(batch_size, self.segment_len, self.action_dim)
+        log_std = log_std_flat.reshape(batch_size, self.segment_len, self.action_dim)
+        
+        # Clamp log_std and convert to std
+        log_std = torch.clamp(log_std, LOGSTD_MIN, LOGSTD_MAX)
+        std = torch.exp(log_std)
         ### END CODE HERE ###
         #######################################################
         return mean, std
@@ -125,6 +142,10 @@ class ActionSequenceModel(nn.Module):
         #######################################################
         #########   1-5 lines.    ############
         ### START CODE HERE ###
+        mean, std = self.forward(obs)
+        base_dist = D.Normal(mean, std)
+        dist = D.Independent(base_dist, reinterpreted_batch_ndims=2)
+        return dist
         ### END CODE HERE ###
         #######################################################
 
@@ -149,6 +170,11 @@ class ActionSequenceModel(nn.Module):
         #######################################################
         #########   2-6 lines.    ############
         ### START CODE HERE ###
+        obs_tensor = np2torch(obs).unsqueeze(0)  # Add batch dimension
+        dist = self.distribution(obs_tensor)
+        action_sequence = dist.sample()  # Shape: (1, segment_len, action_dim)
+        action = action_sequence[0, 0].clamp(-1, 1)  # Get first action and clamp
+        return action.detach().cpu().numpy()
         ### END CODE HERE ###
         #######################################################
 
@@ -174,6 +200,12 @@ class SFT(ActionSequenceModel):
         #######################################################
         #########   4-6 lines.    ############
         ### START CODE HERE ###
+        dist = self.distribution(obs)
+        log_probs = dist.log_prob(actions)
+        loss = -log_probs.mean()  # Negative because we want to maximize log_prob
+        self.optimizer.zero_grad()
+        loss.backward()
+        self.optimizer.step()
         ### END CODE HERE ###
         #######################################################
         return loss.item()
@@ -223,6 +255,25 @@ class DPO(ActionSequenceModel):
         #######################################################
         #########   8-14 lines.   ############
         ### START CODE HERE ###
+                # Get log probabilities from current policy
+        dist = self.distribution(obs)
+        log_prob_w = dist.log_prob(actions_w)
+        log_prob_l = dist.log_prob(actions_l)
+        
+        # Get log probabilities from reference policy (no gradients)
+        with torch.no_grad():
+            ref_dist = ref_policy.distribution(obs)
+            ref_log_prob_w = ref_dist.log_prob(actions_w)
+            ref_log_prob_l = ref_dist.log_prob(actions_l)
+        
+        # Compute DPO loss
+        logits = self.beta * ((log_prob_w - ref_log_prob_w) - (log_prob_l - ref_log_prob_l))
+        loss = -torch.nn.functional.logsigmoid(logits).mean()
+        
+        # Update parameters
+        self.optimizer.zero_grad()
+        loss.backward()
+        self.optimizer.step()
         ### END CODE HERE ###
         #######################################################
         return loss.item()
